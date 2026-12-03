@@ -58,7 +58,7 @@ def setup_logging() -> Path:
 
 
 def welcome() -> None:
-    ui.banner(f"MAX RETAIL RESET  v{__version__}", "Réinitialisation des tablettes Samsung de démonstration")
+    print()
     ui.info("Cet assistant réinstalle le système officiel Samsung (grand public) sur la tablette,")
     ui.info("ce qui supprime définitivement le « mode démo » (Retail Mode).")
     print()
@@ -474,6 +474,43 @@ def run(simulation: bool) -> int:
                 ui.warn(f"Impossible d'écrire le journal : {e}")
 
 
+def open_journal() -> None:
+    p = journal.journal_path()
+    if not p.exists():
+        ui.info("Aucune tablette dans le journal pour l'instant.")
+        return
+    ui.info(f"Journal : {p}")
+    if os.name == "nt":
+        os.startfile(p)  # type: ignore[attr-defined]
+        ui.ok("Le journal s'ouvre (Excel ou Bloc-notes).")
+
+
+def home_menu() -> int:
+    """Menu d'accueil : on y revient après chaque tablette."""
+    code = 0
+    while True:
+        ui.banner(f"MAX RETAIL RESET  v{__version__}", "Réinitialisation des tablettes Samsung de démonstration")
+        choice = ui.choose(
+            "Que voulez-vous faire ?",
+            [
+                ("reset", "Réinitialiser une tablette"),
+                ("update", "Mettre à jour le logiciel"),
+                ("journal", "Voir le journal des tablettes"),
+                ("simu", "Essai sans tablette (simulation)"),
+                ("quit", "Quitter"),
+            ],
+        )
+        if choice == "quit":
+            return code
+        if choice == "update":
+            selfinstall.check_for_update(manual=True)
+        elif choice == "journal":
+            open_journal()
+        else:
+            code = run(simulation=(choice == "simu"))
+        ui.pause("Appuyez sur Entrée pour revenir au menu.")
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="MaxRetailReset", description="Réinitialisation des tablettes Samsung de démo")
     parser.add_argument("--version", action="version", version=__version__)
@@ -482,22 +519,22 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.journal:
-        p = journal.journal_path()
-        print(p if p.exists() else "Aucun journal pour l'instant.")
-        if p.exists() and os.name == "nt":
-            os.startfile(p)  # type: ignore[attr-defined]
+        open_journal()
         return 0
 
     log_path = setup_logging()
     try:
         selfinstall.ensure_installed()
         selfinstall.check_for_update()
-        code = run(args.simulation)
+        if args.simulation:
+            return run(simulation=True)
+        return home_menu()
+    except (KeyboardInterrupt, EOFError):
+        return 1
     except Exception:
         log.error("Erreur inattendue:\n%s", traceback.format_exc())
         ui.error("Erreur inattendue. Rien d'autre n'a été modifié.")
         ui.info(f"Détails techniques enregistrés ici : {log_path}")
-        code = 2
-    if getattr(sys, "frozen", False) or os.name == "nt":
-        ui.pause("Appuyez sur Entrée pour fermer.")
-    return code
+        if getattr(sys, "frozen", False) or os.name == "nt":
+            ui.pause("Appuyez sur Entrée pour fermer.")
+        return 2

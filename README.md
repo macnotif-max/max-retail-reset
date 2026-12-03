@@ -23,8 +23,16 @@ Sur le PC Windows 10/11, ouvrez ce lien :
 3. C'est tout : au premier lancement, le programme **s'installe tout seul** et crée un raccourci
    **« Max Retail Reset »** sur le Bureau. Ensuite, utilisez ce raccourci.
 
-**Mises à jour automatiques** : à chaque démarrage, l'assistant vérifie s'il existe une nouvelle
-version et propose de l'installer (une seule question : Oui / Non).
+**Mises à jour** : à chaque démarrage, le logiciel vérifie s'il existe une nouvelle version et
+propose de l'installer. Vous pouvez aussi le faire à tout moment depuis le menu d'accueil :
+**« 2. Mettre à jour le logiciel »**.
+
+**Menu d'accueil** :
+1. Réinitialiser une tablette
+2. Mettre à jour le logiciel
+3. Voir le journal des tablettes
+4. Essai sans tablette (simulation)
+5. Quitter
 
 <details>
 <summary>Autre méthode : commande en une ligne (pour les habitués)</summary>
@@ -47,7 +55,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
 
 ## 3. Utilisation : l'assistant vous guide
 
-Double-cliquez sur **Max Retail Reset** (Bureau). Une étape à la fois :
+Double-cliquez sur **Max Retail Reset** (Bureau), choisissez **1. Réinitialiser une tablette**.
+Une étape à la fois :
 
 1. **Vérifications** : la tablette est bien achetée, pas d'écran « Retail Mode Platform / Kinesis Key ».
 2. **Brancher** la tablette au PC.
@@ -70,7 +79,7 @@ Chaque tablette traitée est notée dans un fichier ouvrable avec Excel :
 `%LOCALAPPDATA%\MaxRetailReset\journal_tablettes.csv`
 (date, n° de série, modèle, région, firmware avant/après, résultat).
 
-Pour l'ouvrir : `MaxRetailReset.exe --journal`.
+Pour l'ouvrir : menu d'accueil, **3. Voir le journal des tablettes**.
 
 ## 5. Cas particulier : tablette « enrôlée » chez Samsung
 
@@ -95,7 +104,7 @@ SM-X130 (Tab A11). Les tablettes Wi-Fi n'ont pas de fichier **CP** : c'est norma
 
 ## 8. Essayer sans tablette
 
-`MaxRetailReset.exe --simulation` parcourt tout l'assistant sans tablette ni téléchargement,
+Le choix **4. Essai sans tablette** parcourt tout l'assistant sans tablette ni téléchargement,
 et s'arrête avant l'installation.
 
 ---

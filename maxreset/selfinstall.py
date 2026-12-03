@@ -108,24 +108,36 @@ def _download(url: str, dest: Path) -> None:
                 f.write(chunk)
 
 
-def check_for_update() -> None:
-    """Propose la mise à jour si une version plus récente est publiée. Silencieux en cas de souci réseau."""
+def check_for_update(manual: bool = False) -> None:
+    """Propose la mise à jour si une version plus récente est publiée.
+
+    Au démarrage (manual=False) : silencieux s'il n'y a rien ou si Internet ne répond pas.
+    Depuis le menu (manual=True) : dit toujours ce qu'il en est.
+    """
     if not _active() or not parse_version(__version__):
+        if manual:
+            ui.info("La mise à jour automatique fonctionne uniquement avec le programme installé (MaxRetailReset.exe).")
         return
+    if manual:
+        ui.info("Recherche d'une nouvelle version…")
     try:
         import requests
 
-        rel = requests.get(LATEST_API, timeout=6, headers={"User-Agent": "MaxRetailReset"}).json()
+        rel = requests.get(LATEST_API, timeout=10, headers={"User-Agent": "MaxRetailReset"}).json()
         tag = rel.get("tag_name", "")
         assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
     except Exception:
+        if manual:
+            ui.warn("Impossible de vérifier les mises à jour : vérifiez la connexion Internet du PC.")
         return
     if not is_newer(tag, __version__) or EXE_NAME not in assets or EXE_NAME + ".sha256" not in assets:
+        if manual:
+            ui.ok(f"Vous avez déjà la dernière version (v{__version__}).")
         return
 
     ui.info("")
     ui.warn(f"Une nouvelle version est disponible : {tag} (vous avez v{__version__}).")
-    if not ui.yes_no("L'installer maintenant ? (moins d'une minute)", default=True):
+    if not manual and not ui.yes_no("L'installer maintenant ? (moins d'une minute)", default=True):
         return
     target = installed_exe()
     new = target.with_suffix(".new")
