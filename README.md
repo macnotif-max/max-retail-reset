@@ -1,0 +1,93 @@
+# Max Retail Reset
+
+Assistant Windows qui **réinitialise les tablettes Samsung de démonstration achetées par le magasin** :
+il réinstalle le **système officiel Samsung grand public** (région `XEF` France) pour **supprimer
+définitivement le mode démo (Retail Mode)**, puis vous guide vers l'installation du module kiosque.
+
+> ⚠️ À utiliser **uniquement sur des tablettes qui appartiennent au magasin**.
+> **Tout le contenu de la tablette est effacé.**
+
+---
+
+## 1. Installation (une seule commande)
+
+Sur le PC Windows 10/11 : touche **Windows**, tapez **cmd**, Entrée, puis collez cette ligne et Entrée :
+
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/macnotif-max/max-retail-reset/main/install.ps1 | iex"
+```
+
+La commande télécharge la dernière version, vérifie qu'elle est intacte, crée un raccourci
+**« Max Retail Reset »** sur le Bureau et lance l'assistant.
+Relancez la même commande pour **mettre à jour**.
+
+## 2. À préparer une seule fois par PC
+
+| Quoi | Pourquoi | Comment |
+|---|---|---|
+| **Pilote USB Samsung** | Pour que Windows voie la tablette | L'assistant le détecte et ouvre la page officielle Samsung si besoin |
+| **Odin** (outil Samsung) | Pour installer le système sur la tablette | Décompressez `Odin3_v3.xx.zip` dans le dossier que l'assistant vous ouvre |
+| **Espace disque** | Firmware de 5 à 12 Go | Prévoir **25 Go libres** |
+| **Câble USB d'origine** | Certains câbles ne font que charger | Port USB à l'arrière du PC, pas de hub |
+
+## 3. Utilisation : l'assistant vous guide
+
+Double-cliquez sur **Max Retail Reset** (Bureau). Une étape à la fois :
+
+1. **Vérifications** : la tablette est bien achetée, pas d'écran « Retail Mode Platform / Kinesis Key ».
+2. **Brancher** la tablette au PC.
+3. **Mode téléchargement** (à la main, aucun logiciel ne peut le faire) :
+   tablette éteinte → maintenir **Volume HAUT + Volume BAS** → brancher le câble → **Volume HAUT** pour confirmer.
+   L'assistant attend que le PC la détecte.
+4. **Numéro de série** (lu automatiquement si possible, sinon à taper).
+5. **Modèle** (ex. `SM-X230`).
+6. **Région** (par défaut `XEF` France).
+7. **Téléchargement** du firmware officiel depuis les serveurs Samsung, vérification, déchiffrement.
+   Le firmware est **gardé en mémoire** : la tablette suivante du même modèle ira beaucoup plus vite.
+8. **Confirmation** : il faut taper `EFFACER`.
+9. **Installation** dans Odin, clic par clic (les chemins de fichiers sont copiés pour vous, il suffit de faire Ctrl+V).
+10. **Redémarrage** : vérification que le mode démo a disparu, puis **suite** :
+    ne pas se connecter au Wi-Fi, **taper 6 fois** sur l'écran de bienvenue, **scanner le QR** du module kiosque.
+
+## 4. Journal des tablettes
+
+Chaque tablette traitée est notée dans un fichier ouvrable avec Excel :
+`%LOCALAPPDATA%\MaxRetailReset\journal_tablettes.csv`
+(date, n° de série, modèle, région, firmware avant/après, résultat).
+
+Pour l'ouvrir : `MaxRetailReset.exe --journal`.
+
+## 5. Cas particulier : tablette « enrôlée » chez Samsung
+
+Si la tablette affiche un écran bleu **« Retail Mode Platform »** avec **Server Status vert** et une
+**Kinesis Key**, ou **« KG STATE : Active/Locked »** en mode téléchargement, elle est gérée à distance
+par Samsung : **réinstaller ne suffit pas** (le mode démo revient par le Wi-Fi). L'assistant s'arrête
+et l'indique. **Seul Samsung peut la libérer** (demande avec le numéro de série).
+
+## 6. Tablettes concernées
+
+Samsung uniquement (tout modèle `SM-xxxx`). Prévu en priorité pour : SM-X520 (Tab S10 FE), SM-X230 (Tab A11+),
+SM-X130 (Tab A11). Les tablettes Wi-Fi n'ont pas de fichier **CP** : c'est normal.
+**Xiaomi / Redmi : non pris en charge.**
+
+## 7. Sécurités intégrées
+
+- Firmware téléchargé **uniquement depuis les serveurs officiels Samsung**, contrôlé (CRC + MD5).
+- **Refus** si le firmware ne correspond pas au modèle branché.
+- **Refus** d'un firmware plus ancien que celui de la tablette (bootloader).
+- **CSC complet** (efface tout), jamais `HOME_CSC`. **Re-Partition** toujours désactivé.
+- Confirmation forte (`EFFACER`) avant toute action qui efface.
+
+## 8. Essayer sans tablette
+
+`MaxRetailReset.exe --simulation` parcourt tout l'assistant sans tablette ni téléchargement,
+et s'arrête avant l'installation.
+
+---
+
+### Pour les développeurs
+
+- Code : Python 3.12 (`maxreset/`), tests : `pytest`.
+- La CI (GitHub Actions) teste, compile `MaxRetailReset.exe` (PyInstaller) et publie une release
+  `v<VERSION>.<n°>` à chaque modification sur `main`.
+- Ce qui doit encore être validé sur une vraie tablette : voir [docs/VALIDATION.md](docs/VALIDATION.md).
