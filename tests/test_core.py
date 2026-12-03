@@ -204,3 +204,19 @@ def test_version_compare():
     assert not is_newer("v0.1.1", "0.1.1")
     assert not is_newer("v0.1.1", "0.0.0-dev")  # version de développement : jamais de mise à jour
     assert not is_newer("pas-une-version", "0.1.1")
+
+
+# ── Code administrateur ─────────────────────────────────────────────────
+
+
+def test_admin_code(tmp_path, monkeypatch):
+    from maxreset import admin
+
+    monkeypatch.setenv("MAXRESET_HOME", str(tmp_path))
+    assert admin.code_problem("12") and admin.code_problem("1234") and admin.code_problem("0000")
+    assert admin.code_problem("abcd") and admin.code_problem("482915") is None
+    assert not admin.is_configured()
+    admin.save_code("482915")
+    assert admin.is_configured()
+    assert "482915" not in admin.admin_file().read_text()
+    assert admin.check_code("482915") and not admin.check_code("482916")

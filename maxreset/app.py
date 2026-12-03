@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from maxreset import __version__, device, drivers, journal, package, paths, selfinstall, ui
+from maxreset import __version__, admin, device, drivers, journal, package, paths, selfinstall, ui
 from maxreset.flasher import odin
 from maxreset.fus.client import FusClient, FusError, fetch_latest_version
 from maxreset.fus import firmware as fw
@@ -488,26 +488,39 @@ def open_journal() -> None:
 def home_menu() -> int:
     """Menu d'accueil : on y revient après chaque tablette."""
     code = 0
+    session = admin.Session()
+    if not admin.is_configured():
+        admin.setup(first_time=True)
+        session.unlocked = True
     while True:
         ui.banner(f"MAX RETAIL RESET  v{__version__}", "Réinitialisation des tablettes Samsung de démonstration")
+        lock = "" if session.unlocked else "  🔒 admin"
         choice = ui.choose(
             "Que voulez-vous faire ?",
             [
-                ("reset", "Réinitialiser une tablette"),
-                ("update", "Mettre à jour le logiciel"),
+                ("reset", f"Réinitialiser une tablette{lock}"),
+                ("update", f"Mettre à jour le logiciel{lock}"),
                 ("journal", "Voir le journal des tablettes"),
                 ("simu", "Essai sans tablette (simulation)"),
+                ("code", f"Changer le code administrateur{lock}"),
                 ("quit", "Quitter"),
             ],
         )
         if choice == "quit":
             return code
-        if choice == "update":
-            selfinstall.check_for_update(manual=True)
+        if choice == "reset":
+            if session.require("Réinitialiser une tablette"):
+                code = run(simulation=False)
+        elif choice == "update":
+            if session.require("Mettre à jour le logiciel"):
+                selfinstall.check_for_update(manual=True)
+        elif choice == "code":
+            if session.require("Changer le code administrateur"):
+                admin.setup(first_time=False)
         elif choice == "journal":
             open_journal()
         else:
-            code = run(simulation=(choice == "simu"))
+            code = run(simulation=True)
         ui.pause("Appuyez sur Entrée pour revenir au menu.")
 
 
@@ -525,7 +538,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     log_path = setup_logging()
     try:
         selfinstall.ensure_installed()
-        selfinstall.check_for_update()
+        selfinstall.check_for_update(manual=False)
         if args.simulation:
             return run(simulation=True)
         return home_menu()

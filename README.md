@@ -23,16 +23,24 @@ Sur le PC Windows 10/11, ouvrez ce lien :
 3. C'est tout : au premier lancement, le programme **s'installe tout seul** et crée un raccourci
    **« Max Retail Reset »** sur le Bureau. Ensuite, utilisez ce raccourci.
 
-**Mises à jour** : à chaque démarrage, le logiciel vérifie s'il existe une nouvelle version et
-propose de l'installer. Vous pouvez aussi le faire à tout moment depuis le menu d'accueil :
-**« 2. Mettre à jour le logiciel »**.
+**Code administrateur** : au tout premier lancement, vous choisissez un code (4 à 8 chiffres).
+Il est demandé pour **réinitialiser une tablette**, **mettre à jour le logiciel** et **changer le code**.
+Une fois saisi, il reste valable jusqu'à la fermeture du logiciel. Le code n'est enregistré que sur
+ce PC, sous forme chiffrée (jamais en clair, jamais sur GitHub).
 
 **Menu d'accueil** :
-1. Réinitialiser une tablette
-2. Mettre à jour le logiciel
+1. Réinitialiser une tablette 🔒
+2. Mettre à jour le logiciel 🔒
 3. Voir le journal des tablettes
 4. Essai sans tablette (simulation)
-5. Quitter
+5. Changer le code administrateur 🔒
+6. Quitter
+
+**Mises à jour** : au démarrage, le logiciel prévient s'il existe une nouvelle version ;
+on l'installe avec **« 2. Mettre à jour le logiciel »** (code administrateur).
+
+**Code oublié ?** Supprimez le fichier `%LOCALAPPDATA%\MaxRetailReset\admin.json` : un nouveau code
+sera demandé au lancement suivant.
 
 <details>
 <summary>Autre méthode : commande en une ligne (pour les habitués)</summary>

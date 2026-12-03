@@ -111,8 +111,8 @@ def _download(url: str, dest: Path) -> None:
 def check_for_update(manual: bool = False) -> None:
     """Propose la mise à jour si une version plus récente est publiée.
 
-    Au démarrage (manual=False) : silencieux s'il n'y a rien ou si Internet ne répond pas.
-    Depuis le menu (manual=True) : dit toujours ce qu'il en est.
+    Au démarrage (manual=False) : prévient seulement s'il y a une nouvelle version, sans l'installer.
+    Depuis le menu (manual=True, après le code admin) : installe, ou dit qu'on est à jour.
     """
     if not _active() or not parse_version(__version__):
         if manual:
@@ -137,7 +137,9 @@ def check_for_update(manual: bool = False) -> None:
 
     ui.info("")
     ui.warn(f"Une nouvelle version est disponible : {tag} (vous avez v{__version__}).")
-    if not manual and not ui.yes_no("L'installer maintenant ? (moins d'une minute)", default=True):
+    if not manual:
+        # Au démarrage on prévient seulement : l'installation se fait depuis le menu (code admin).
+        ui.info("Pour l'installer : menu « Mettre à jour le logiciel » (code administrateur).")
         return
     target = installed_exe()
     new = target.with_suffix(".new")
