@@ -9,17 +9,32 @@ définitivement le mode démo (Retail Mode)**, puis vous guide vers l'installati
 
 ---
 
-## 1. Installation (une seule commande)
+## 1. Installation (un clic)
 
-Sur le PC Windows 10/11 : touche **Windows**, tapez **cmd**, Entrée, puis collez cette ligne et Entrée :
+Sur le PC Windows 10/11, ouvrez ce lien :
+
+### 👉 [Télécharger Max Retail Reset](https://github.com/macnotif-max/max-retail-reset/releases/latest/download/MaxRetailReset.exe)
+
+`https://github.com/macnotif-max/max-retail-reset/releases/latest/download/MaxRetailReset.exe`
+
+1. Ouvrez le fichier téléchargé **MaxRetailReset.exe** (double-clic).
+2. Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même**.
+   (Si le navigateur dit que le fichier « n'est pas couramment téléchargé » : **Conserver**.)
+3. C'est tout : au premier lancement, le programme **s'installe tout seul** et crée un raccourci
+   **« Max Retail Reset »** sur le Bureau. Ensuite, utilisez ce raccourci.
+
+**Mises à jour automatiques** : à chaque démarrage, l'assistant vérifie s'il existe une nouvelle
+version et propose de l'installer (une seule question : Oui / Non).
+
+<details>
+<summary>Autre méthode : commande en une ligne (pour les habitués)</summary>
+
+Touche **Windows**, tapez **cmd**, Entrée, collez :
 
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/macnotif-max/max-retail-reset/main/install.ps1 | iex"
 ```
-
-La commande télécharge la dernière version, vérifie qu'elle est intacte, crée un raccourci
-**« Max Retail Reset »** sur le Bureau et lance l'assistant.
-Relancez la même commande pour **mettre à jour**.
+</details>
 
 ## 2. À préparer une seule fois par PC
 

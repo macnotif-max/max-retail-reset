@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from maxreset import __version__, device, drivers, journal, package, paths, ui
+from maxreset import __version__, device, drivers, journal, package, paths, selfinstall, ui
 from maxreset.flasher import odin
 from maxreset.fus.client import FusClient, FusError, fetch_latest_version
 from maxreset.fus import firmware as fw
@@ -490,6 +490,8 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     log_path = setup_logging()
     try:
+        selfinstall.ensure_installed()
+        selfinstall.check_for_update()
         code = run(args.simulation)
     except Exception:
         log.error("Erreur inattendue:\n%s", traceback.format_exc())

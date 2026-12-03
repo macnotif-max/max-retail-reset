@@ -192,3 +192,15 @@ def test_journal_append(tmp_path):
     journal.append(journal.Entry(numero_serie="R8", modele="SM-X130"), p)
     lines = p.read_text(encoding="utf-8-sig").splitlines()
     assert lines[0].startswith("date;numero_serie") and len(lines) == 3
+
+
+# ── Mises à jour ────────────────────────────────────────────────────────
+
+
+def test_version_compare():
+    from maxreset.selfinstall import is_newer
+
+    assert is_newer("v0.1.10", "0.1.9")
+    assert not is_newer("v0.1.1", "0.1.1")
+    assert not is_newer("v0.1.1", "0.0.0-dev")  # version de développement : jamais de mise à jour
+    assert not is_newer("pas-une-version", "0.1.1")
