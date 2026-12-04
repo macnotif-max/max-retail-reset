@@ -110,7 +110,8 @@ def model_code(model: str) -> str:
 def check_matches_model(flash: FlashFiles, model: str, zip_name: str) -> None:
     """Refuse tout firmware qui ne porte pas le code du modèle attendu."""
     code = model_code(model)
-    if model.upper() not in zip_name.upper():
+    # Le nom du fichier doit contenir au moins le code du modèle (X230), avec ou sans « SM- ».
+    if code not in zip_name.upper():
         raise PackageError(f"Le firmware « {zip_name} » ne correspond pas au modèle {model}. Arrêt.")
     for label, p in flash.as_list():
         # Ex. AP_X230XXU1AYB2_X230XXU1AYB2_MQB…tar.md5
