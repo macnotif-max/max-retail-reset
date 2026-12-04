@@ -123,6 +123,12 @@ DOWNLOAD_MODE_HELP = [
     "   rebranchez le câble USB dans la tablette.",
     "4. Un écran d'avertissement bleu/vert apparaît : relâchez, puis appuyez UNE FOIS sur Volume HAUT.",
     "5. L'écran affiche « Downloading… Do not turn off target » : c'est le mode téléchargement.",
+    "",
+    "⚠ Vous voyez un menu noir avec « Reboot system now / Wipe cache… / Power off » ?",
+    "  Ce n'est PAS le bon mode (c'est le mode « Recovery », obtenu avec le bouton latéral).",
+    "  → Appuyez sur Volume BAS jusqu'à « Power off », puis sur le bouton latéral pour valider.",
+    "  → Attendez 10 secondes (écran noir), puis recommencez au point 3",
+    "    (SANS toucher au bouton latéral : uniquement Volume HAUT + Volume BAS + câble).",
 ]
 
 
