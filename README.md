@@ -67,18 +67,18 @@ Double-cliquez sur **Max Retail Reset** (Bureau), choisissez **1. Réinitialiser
 Une étape à la fois :
 
 1. **Vérifications** : la tablette est bien achetée, pas d'écran « Retail Mode Platform / Kinesis Key ».
-2. **Brancher** la tablette au PC.
-3. **Mode téléchargement** (à la main, aucun logiciel ne peut le faire) :
+2. **Numéro de série** et **modèle** (ex. `SM-X230`).
+3. **Fichier firmware** : l'assistant ouvre un dossier, vous y déposez le firmware (`.zip`) du modèle,
+   version **française (XEF)** la **plus récente**. Il est **entièrement vérifié** : bon modèle,
+   fichiers intacts (MD5), CSC complet. Vérifié une fois, il est réutilisé pour les tablettes suivantes.
+   *(Le téléchargement automatique depuis Samsung est en reconstruction : Samsung a changé son système.)*
+4. **Brancher** la tablette au PC.
+5. **Mode téléchargement** (à la main, aucun logiciel ne peut le faire) :
    tablette éteinte → maintenir **Volume HAUT + Volume BAS** → brancher le câble → **Volume HAUT** pour confirmer.
-   L'assistant attend que le PC la détecte.
-4. **Numéro de série** (lu automatiquement si possible, sinon à taper).
-5. **Modèle** (ex. `SM-X230`).
-6. **Région** (par défaut `XEF` France).
-7. **Téléchargement** du firmware officiel depuis les serveurs Samsung, vérification, déchiffrement.
-   Le firmware est **gardé en mémoire** : la tablette suivante du même modèle ira beaucoup plus vite.
-8. **Confirmation** : il faut taper `EFFACER`.
-9. **Installation** dans Odin, clic par clic (les chemins de fichiers sont copiés pour vous, il suffit de faire Ctrl+V).
-10. **Redémarrage** : vérification que le mode démo a disparu, puis **suite** :
+   L'assistant attend que le PC la détecte, puis vous fait vérifier « PRODUCT NAME » et « KG STATUS ».
+6. **Confirmation** : il faut taper `EFFACER`.
+7. **Installation** dans Odin, clic par clic (les chemins de fichiers sont copiés pour vous, il suffit de faire Ctrl+V).
+8. **Redémarrage** : vérification que le mode démo a disparu, puis **suite** :
     ne pas se connecter au Wi-Fi, **taper 6 fois** sur l'écran de bienvenue, **scanner le QR** du module kiosque.
 
 ## 4. Journal des tablettes
@@ -104,7 +104,7 @@ SM-X130 (Tab A11). Les tablettes Wi-Fi n'ont pas de fichier **CP** : c'est norma
 
 ## 7. Sécurités intégrées
 
-- Firmware téléchargé **uniquement depuis les serveurs officiels Samsung**, contrôlé (CRC + MD5).
+- Firmware **officiel Samsung** contrôlé (MD5) ; de plus la tablette n'accepte que des fichiers signés par Samsung (« SECURE DOWNLOAD : ENABLE »).
 - **Refus** si le firmware ne correspond pas au modèle branché.
 - **Refus** d'un firmware plus ancien que celui de la tablette (bootloader).
 - **CSC complet** (efface tout), jamais `HOME_CSC`. **Re-Partition** toujours désactivé.

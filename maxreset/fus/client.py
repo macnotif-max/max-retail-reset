@@ -108,7 +108,9 @@ def fetch_latest_version(model: str, region: str, session: Optional[requests.Ses
         return http.get(VERSION_URL.format(region=region, model=model), timeout=30)
 
     r = _retry(do)
-    if r.status_code == 403 or r.status_code == 404:
+    if r.status_code == 403:
+        raise FusError("Samsung refuse l'accès à sa liste publique des versions.")
+    if r.status_code == 404:
         raise FusError(f"Samsung ne publie aucun firmware pour {model} en région {region}.")
     r.raise_for_status()
     try:

@@ -137,3 +137,4 @@ def check_no_downgrade(device_fw: Optional[str], new_fw: str) -> None:
             f"Le firmware proposé (révision {new}) est plus ancien que celui de la tablette (révision {cur}). "
             "Le flash serait refusé par la tablette : arrêt."
         )
+

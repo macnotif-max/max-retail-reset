@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import logging
 import os
+import re
 import shutil
 import sys
 import time
@@ -16,18 +17,8 @@ from typing import Optional
 
 from maxreset import __version__, admin, device, drivers, journal, package, paths, selfinstall, ui
 from maxreset.flasher import odin
-from maxreset.fus.client import FusClient, FusError, fetch_latest_version
-from maxreset.fus import firmware as fw
 
-TOTAL = 10
-DEFAULT_REGION = "XEF"
-REGIONS = [
-    ("XEF", "XEF — France (recommandé)"),
-    ("EUX", "EUX — Europe"),
-    ("BTU", "BTU — Royaume-Uni"),
-    ("DBT", "DBT — Allemagne"),
-    ("autre", "Autre code (saisie manuelle)"),
-]
+TOTAL = 8
 KIOSK_URL_HINT = "QR code du module kiosque (projet Max Retail Demo)"
 
 log = logging.getLogger("maxreset")
@@ -106,7 +97,7 @@ def explain_samsung_enrolled() -> None:
 
 
 def connect_usb() -> None:
-    ui.step(2, TOTAL, "Brancher la tablette")
+    ui.step(4, TOTAL, "Brancher la tablette")
     ui.info("Branchez la tablette au PC avec le câble USB.")
     ui.bullet("Utilisez de préférence le câble d'origine Samsung (certains câbles ne font que charger).")
     ui.bullet("Sur un PC fixe, utilisez un port USB à l'ARRIÈRE (directement sur la carte mère).")
@@ -133,7 +124,7 @@ DOWNLOAD_MODE_HELP = [
 
 
 def download_mode(simulation: bool) -> device.UsbDevice:
-    ui.step(3, TOTAL, "Mettre la tablette en mode téléchargement")
+    ui.step(5, TOTAL, "Mettre la tablette en mode téléchargement")
     ui.info("Cette étape se fait à la main : aucun logiciel ne peut appuyer sur les boutons à votre place")
     ui.info("(c'est une sécurité de Samsung).")
     print()
@@ -191,139 +182,156 @@ def download_mode(simulation: bool) -> device.UsbDevice:
     return dev
 
 
-def identify(dev: device.UsbDevice, simulation: bool) -> tuple[str, str, Optional[device.DeviceInfo]]:
-    ui.step(4, TOTAL, "Identifier la tablette (numéro de série et modèle)")
-    info: Optional[device.DeviceInfo] = None
-    if simulation:
-        info = device.DeviceInfo(raw={"MODEL": "SM-X230", "FWVER": "X230XXU1AYA1", "SALES": "XEF"})
-    elif dev.port:
-        ui.info("Lecture des informations de la tablette (lecture seule, rien n'est modifié)…")
-        info = device.read_device_info(dev.port)
-    if info and info.raw:
-        log.info("DVIF: %s", info.raw)
-        ui.ok("Informations lues automatiquement :")
-        if info.model:
-            ui.bullet(f"Modèle : {info.model}")
-        if info.firmware:
-            ui.bullet(f"Firmware actuel : {info.firmware}")
-        if info.sales_code:
-            ui.bullet(f"Région actuelle (CSC) : {info.sales_code}")
-    else:
-        ui.info("Lecture automatique impossible : on va saisir les informations à la main.")
-
-    ui.info("")
-    ui.info("Le numéro de série est demandé par Samsung pour autoriser le téléchargement du firmware.")
+def identify() -> tuple[str, str]:
+    ui.step(2, TOTAL, "Identifier la tablette (numéro de série et modèle)")
+    ui.info("Le numéro de série sert au journal : une ligne par tablette traitée.")
     ui.info("Où le trouver : sur la boîte, sur l'étiquette au dos / sous la tablette, ou dans")
     ui.info("Paramètres > À propos de la tablette > Numéro de série (11 caractères, ex. R9XXXXXXXXX).")
-    default_serial = info.serial if info and info.serial and not device.serial_problem(info.serial) else None
-    serial = ui.ask(
-        "Numéro de série", default=default_serial, validate=device.serial_problem, transform=device.normalize_serial
-    )
-
-    ui.step(5, TOTAL, "Modèle de la tablette")
+    serial = ui.ask("Numéro de série", validate=device.serial_problem, transform=device.normalize_serial)
+    ui.info("")
+    ui.info("Modèle : écrit sur la boîte, au dos, ou sur l'écran du mode téléchargement (« PRODUCT NAME »).")
     ui.info("Exemples : SM-X230 (Tab A11+), SM-X130 (Tab A11), SM-X520 (Tab S10 FE).")
-    detected = info.model if info else None
-    model = ui.ask("Nom du modèle", default=detected, validate=device.model_problem, transform=device.normalize_model)
-    if detected and model != detected:
-        ui.error(f"Le modèle saisi ({model}) est différent du modèle lu sur la tablette ({detected}).")
-        ui.error("Par sécurité, on n'installe jamais le firmware d'un autre modèle.")
-        raise Abort("ECHEC", f"Modèle saisi {model} ≠ modèle détecté {detected}")
-    if not detected and not ui.yes_no(f"Confirmez-vous que la tablette est bien un {model} ?", default=True):
-        raise Abort("ABANDON", "Modèle non confirmé")
-    return serial, model, info
-
-
-def choose_region() -> str:
-    ui.step(6, TOTAL, "Région du système (CSC)")
-    ui.info("La région « XEF » (France, non bridée) est celle des tablettes vendues en France.")
-    choice = ui.choose("Quelle région installer ?", REGIONS, default=1)
-    if choice == "autre":
-        choice = ui.ask(
-            "Code région (3 lettres)",
-            transform=lambda s: s.strip().upper(),
-            validate=lambda s: None if len(s) == 3 and s.isalpha() else "Le code fait 3 lettres (ex. XEF).",
-        )
-    return choice
+    model = ui.ask("Nom du modèle", validate=device.model_problem, transform=device.normalize_model)
+    return serial, model
 
 
 def free_space_gb(path: Path) -> float:
     return shutil.disk_usage(path).free / 1e9
 
 
-def obtain_firmware(model: str, region: str, serial: str, current_fw: Optional[str], simulation: bool):
-    ui.step(7, TOTAL, "Téléchargement du firmware officiel Samsung")
+def incoming_dir() -> Path:
+    d = paths.firmware_dir() / "A_INSTALLER"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _ap_version(flash_files: package.FlashFiles) -> str:
+    """AP_X230XXU1AYJB_X230XXU1AYJB_MQB…tar.md5 → X230XXU1AYJB"""
+    parts = flash_files.ap.name.split("_")
+    return parts[1] if len(parts) > 1 else flash_files.ap.name
+
+
+def region_from_name(name: str) -> str:
+    for code in ("XEF", "OXM", "EUX", "XEO", "DBT", "BTU", "ITV", "PHE"):
+        if re.search(rf"(^|[_\-.]){code}([_\-.]|$)", name.upper()):
+            return code
+    return ""
+
+
+def _candidate_sources(model: str) -> list[Path]:
+    code = package.model_code(model)
+    inbox = incoming_dir()
+    zips = [p for p in inbox.glob("*.zip") if code in p.name.upper()]
+    loose = [p for p in inbox.glob("*.tar.md5") if f"_{code}" in p.name.upper()]
+    others = [p for p in inbox.glob("*.zip") if code not in p.name.upper()]
+    if others:
+        ui.warn("Fichiers ignorés (pas pour ce modèle) : " + ", ".join(p.name for p in others))
+    out = sorted(zips, key=lambda p: p.name, reverse=True)
+    if loose:
+        out.append(inbox)  # fichiers BL/AP/CSC posés directement dans le dossier
+    return out
+
+
+def obtain_firmware(model: str, simulation: bool) -> tuple[package.FlashFiles, str, str]:
+    ui.step(3, TOTAL, "Fichier du système officiel Samsung (firmware)")
     if simulation:
-        return _fake_firmware(model, region)
+        files, ver = _fake_firmware(model, "XEF")
+        return files, ver, "XEF"
 
-    ui.info(f"Recherche de la dernière version officielle pour {model} / {region}…")
-    try:
-        latest = fetch_latest_version(model, region)
-        ui.ok(f"Dernière version Samsung : {latest.split('/')[0]}")
-        client = FusClient()
-        info = fw.get_firmware_info(client, model, region, latest, serial)
-    except FusError as e:
-        ui.error(str(e))
-        raise Abort("ECHEC", str(e))
-    log.info("Firmware: %s (%s octets) path=%s", info.filename, info.size, info.remote_path)
+    code = package.model_code(model)
+    inbox = incoming_dir()
+    ui.info("Le téléchargement automatique depuis Samsung est en cours de reconstruction")
+    ui.info("(Samsung a changé son système). En attendant, déposez le fichier firmware")
+    ui.info("dans le dossier qui va s'ouvrir :")
+    ui.info("")
+    ui.bullet(f"Le fichier doit être pour le modèle {model} (son nom contient « {code} »).")
+    ui.bullet("Version française : région XEF (ou firmware européen « OXM », qui contient la France).")
+    ui.bullet("Prenez la version la PLUS RÉCENTE disponible (dernier Android).")
+    ui.bullet("Format : le fichier .zip tel quel, ou les fichiers BL_, AP_, CSC_ (.tar.md5).")
+    ui.bullet("Le logiciel vérifie tout avant d'installer : un mauvais fichier sera refusé.")
+    ui.info(f"Dossier : {inbox}")
+    if os.name == "nt":
+        os.startfile(inbox)  # type: ignore[attr-defined]
 
-    package.check_no_downgrade(current_fw, info.version)
+    while True:
+        ui.pause("Quand le fichier est dans le dossier (copie terminée), appuyez sur Entrée.")
+        sources = _candidate_sources(model)
+        if sources:
+            break
+        ui.warn(f"Aucun fichier pour {model} trouvé dans le dossier.")
+        if not ui.yes_no("Réessayer ? (« n » pour abandonner)", default=True):
+            raise Abort("ABANDON", "Pas de fichier firmware fourni")
 
-    workdir = paths.firmware_dir() / f"{model}_{region}_{info.ap_version}"
-    workdir.mkdir(parents=True, exist_ok=True)
-    marker = workdir / "VERIFIE.ok"
-    extracted_dir = workdir / "fichiers"
+    source = sources[0]
+    if len(sources) > 1:
+        key = ui.choose(
+            "Plusieurs firmwares trouvés. Lequel installer ?",
+            [(str(i), p.name if p != inbox else "Fichiers .tar.md5 posés dans le dossier") for i, p in enumerate(sources)],
+        )
+        source = sources[int(key)]
+    ui.ok(f"Fichier choisi : {source.name}")
 
-    if marker.exists():
-        ui.ok("Ce firmware a déjà été téléchargé et vérifié pour une tablette précédente : on le réutilise.")
-    else:
-        need = info.size * 2.3 / 1e9
-        free = free_space_gb(workdir)
+    if source.suffix.lower() == ".zip":
+        need = source.stat().st_size * 1.2 / 1e9
+        free = free_space_gb(inbox)
         if free < need:
             msg = f"Pas assez d'espace disque : il faut environ {need:.0f} Go libres, il reste {free:.0f} Go."
             ui.error(msg)
             raise Abort("ECHEC", msg)
+        workdir = inbox / source.stem
+        marker = workdir / "VERIFIE.ok"
+        if marker.exists():
+            ui.ok("Ce firmware a déjà été vérifié pour une tablette précédente : on le réutilise.")
+        else:
+            _unpack_and_verify(source, workdir)
+            marker.write_text(source.name, encoding="utf-8")
+        tars = sorted(workdir.glob("*.tar.md5"))
+        label = source.name
+    else:
+        tars = sorted(p for p in inbox.glob("*.tar.md5") if f"_{code}" in p.name.upper())
+        bar = ui.Progress("Vérification   ", sum(p.stat().st_size for p in tars))
+        for p in tars:
+            package.verify_tar_md5(p, bar.advance)
+        bar.finish()
+        ui.ok("Intégrité de tous les fichiers vérifiée (MD5).")
+        label = model
 
-        enc = workdir / info.filename
-        zip_path = workdir / info.decrypted_name
-        if not zip_path.exists():
-            ui.info(f"Taille : {info.size/1e9:.1f} Go. Cela peut prendre de 10 minutes à plus d'une heure.")
-            ui.info("Si la connexion coupe, relancez simplement l'assistant : le téléchargement reprendra.")
-            bar = ui.Progress("Téléchargement ", info.size)
-            try:
-                fw.download(client, info, enc, on_position=bar.set)
-            except FusError as e:
-                print()
-                ui.error(str(e))
-                raise Abort("ECHEC", str(e))
-            bar.finish()
-
-            bar = ui.Progress("Contrôle       ", info.size)
-            try:
-                fw.verify_encrypted(info, enc, bar.advance)
-            except FusError as e:
-                print()
-                ui.error(str(e))
-                raise Abort("ECHEC", str(e))
-            bar.finish()
-            ui.ok("Fichier intact (contrôle CRC Samsung OK).")
-
-            bar = ui.Progress("Déchiffrement  ", info.size)
-            fw.decrypt(info, enc, zip_path, bar.advance)
-            bar.finish()
-            enc.unlink(missing_ok=True)
-
-        _unpack_and_verify(zip_path, extracted_dir)
-        marker.write_text(f"{info.filename}\n{info.version}\n", encoding="utf-8")
-        zip_path.unlink(missing_ok=True)  # On garde uniquement les fichiers prêts à flasher.
-
-    files = package.select_files(sorted(extracted_dir.glob("*.tar.md5")))
-    package.check_matches_model(files, model, info.filename)
-    ui.ok("Le firmware correspond bien au modèle de la tablette.")
-    for label, p in files.as_list():
-        ui.bullet(f"{label} : {p.name}")
+    files = package.select_files(tars)
+    package.check_matches_model(files, model, label)
+    version = _ap_version(files)
+    region = region_from_name(label) or region_from_name(files.csc.name)
+    ui.ok(f"Le firmware correspond bien au modèle {model}.")
+    ui.info(f"Version du système : {ui.bold(version)}" + (f"   Région : {region}" if region else ""))
+    for lbl, p in files.as_list():
+        ui.bullet(f"{lbl} : {p.name}")
     if files.cp is None:
         ui.info("   (Pas de fichier CP : normal pour une tablette Wi-Fi.)")
-    return files, info.ap_version
+    if region and region not in ("XEF", "OXM", "EUX"):
+        ui.warn(f"Attention : région {region}, ce n'est pas la version française (XEF).")
+        if not ui.yes_no("Continuer quand même ?", default=False):
+            raise Abort("ABANDON", f"Région {region} refusée")
+    return files, version, region
+
+
+def read_tablet_info(dev: device.UsbDevice, model: str, new_version: str, simulation: bool) -> Optional[device.DeviceInfo]:
+    """Contrôles de sécurité : la tablette branchée doit être du bon modèle."""
+    info: Optional[device.DeviceInfo] = None
+    if simulation:
+        info = device.DeviceInfo(raw={"MODEL": model, "FWVER": f"{package.model_code(model)}XXU1AYA1"})
+    elif dev.port:
+        info = device.read_device_info(dev.port)
+    if info and info.raw:
+        log.info("DVIF: %s", info.raw)
+        if info.model and info.model != model:
+            ui.error(f"La tablette branchée est un {info.model}, pas un {model}. Arrêt par sécurité.")
+            raise Abort("ECHEC", f"Modèle branché {info.model} ≠ {model}")
+        package.check_no_downgrade(info.firmware, new_version)
+    ui.info("")
+    ui.info("Vérifiez sur l'écran bleu de la tablette la ligne « PRODUCT NAME ».")
+    if not ui.yes_no(f"La tablette affiche bien « PRODUCT NAME : {model} » ?", default=True):
+        ui.error("Le firmware préparé n'est pas pour cette tablette. Arrêt par sécurité, rien n'a été modifié.")
+        raise Abort("ECHEC", "PRODUCT NAME différent du modèle saisi")
+    return info
 
 
 def _unpack_and_verify(zip_path: Path, out_dir: Path) -> None:
@@ -377,7 +385,7 @@ def _fake_firmware(model: str, region: str):
 
 
 def final_confirmation(model: str, serial: str, version: str) -> None:
-    ui.step(8, TOTAL, "Confirmation finale")
+    ui.step(6, TOTAL, "Confirmation finale")
     ui.warn("TOUT sera effacé sur la tablette (applications, photos, réglages, mode démo).")
     ui.info(f"Tablette : {model}   N° de série : {serial}")
     ui.info(f"Système qui sera installé : {version} (officiel Samsung)")
@@ -387,7 +395,7 @@ def final_confirmation(model: str, serial: str, version: str) -> None:
 
 
 def flash(files: package.FlashFiles, simulation: bool) -> None:
-    ui.step(9, TOTAL, "Installation du firmware (flash)")
+    ui.step(7, TOTAL, "Installation du firmware (flash)")
     if simulation:
         ui.ok("[Simulation] Arrêt avant le flash : aucune tablette n'a été modifiée.")
         raise Abort("ABANDON", "Simulation terminée")
@@ -397,7 +405,7 @@ def flash(files: package.FlashFiles, simulation: bool) -> None:
 
 
 def after_reboot() -> str:
-    ui.step(10, TOTAL, "Redémarrage et vérification")
+    ui.step(8, TOTAL, "Redémarrage et vérification")
     ui.info("La tablette redémarre toute seule (le premier démarrage peut prendre 5 minutes).")
     ui.warn("NE CONNECTEZ PAS la tablette au Wi-Fi pour l'instant.")
     ui.pause("Quand un écran s'affiche sur la tablette, appuyez sur Entrée.")
@@ -439,15 +447,14 @@ def run(simulation: bool) -> int:
     try:
         welcome()
         check_ownership_and_enrollment(simulation)
+        serial, model = identify()
+        entry.numero_serie, entry.modele = serial, model
+        files, version, region = obtain_firmware(model, simulation)
+        entry.firmware_installe, entry.region_csc = version, region
         connect_usb()
         dev = download_mode(simulation)
-        serial, model, info = identify(dev, simulation)
-        entry.numero_serie, entry.modele = serial, model
+        info = read_tablet_info(dev, model, version, simulation)
         entry.firmware_avant = (info.firmware if info else "") or ""
-        region = choose_region()
-        entry.region_csc = region
-        files, version = obtain_firmware(model, region, serial, entry.firmware_avant or None, simulation)
-        entry.firmware_installe = version
         final_confirmation(model, serial, version)
         flash(files, simulation)
         entry.resultat = "SUCCES"

@@ -220,3 +220,12 @@ def test_admin_code(tmp_path, monkeypatch):
     assert admin.is_configured()
     assert "482915" not in admin.admin_file().read_text()
     assert admin.check_code("482915") and not admin.check_code("482916")
+
+
+
+def test_region_from_name():
+    from maxreset.app import region_from_name
+
+    assert region_from_name("SAMFW.COM_SM-X230_XEF_X230XXU1AYJB_fac.zip") == "XEF"
+    assert region_from_name("CSC_OXM_X230OXM1AYJB_MQB.tar.md5") == "OXM"
+    assert region_from_name("SM-X230_firmware.zip") == ""
